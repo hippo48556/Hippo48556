@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Schießstand Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0f172a;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+        .font-arcade {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: none;
+        }
+        /* Glassmorphism HUD & Overlays */
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .arcade-btn {
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+            box-shadow: 0 4px 0 #9a3412, 0 10px 20px rgba(234, 88, 12, 0.4);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+        }
+        .arcade-btn:hover {
+            filter: brightness(1.08);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #9a3412, 0 14px 24px rgba(234, 88, 12, 0.5);
+        }
+        .arcade-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #9a3412, 0 4px 10px rgba(234, 88, 12, 0.3);
+        }
+        @keyframes pulseFast {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.06); opacity: 0.85; }
+        }
+        .animate-reload-alert {
+            animation: pulseFast 0.7s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen bg-slate-950 text-white">
+
+    <!-- Haupt-Canvas für den Schießstand -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Oberes HUD (Punkte, Kombo, Zeit, Ton) -->
+    <div id="hud-top" class="fixed top-0 left-0 right-0 p-3 sm:p-5 flex justify-between items-start pointer-events-none z-10 hidden">
+        <!-- Links: Punkte & Kombo -->
+        <div class="flex flex-col gap-2">
+            <div class="hud-panel rounded-2xl px-4 py-2 sm:px-6 sm:py-3 flex items-center gap-4">
+                <div>
+                    <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Punkte</div>
+                    <div id="score-display" class="font-arcade text-2xl sm:text-4xl font-bold text-amber-400 leading-none">0</div>
+                </div>
+                <div id="combo-badge" class="hidden bg-gradient-to-r from-rose-500 to-amber-500 text-white font-arcade font-bold px-3 py-1 rounded-xl text-sm sm:text-lg shadow-lg">
+                    x2 KOMBO
+                </div>
+            </div>
+        </div>
+
+        <!-- Mitte: Timer -->
+        <div class="hud-panel rounded-2xl px-5 py-2 sm:px-7 sm:py-3 text-center">
+            <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Zeit</div>
+            <div id="timer-display" class="font-arcade text-2xl sm:text-4xl font-bold text-white leading-none">60</div>
+        </div>
+
+        <!-- Rechts: Audio Toggle -->
+        <div class="pointer-events-auto">
+            <button id="mute-btn" title="Ton an/aus" class="hud-panel hover:bg-slate-800/90 active:scale-95 transition rounded-2xl p-3 sm:p-3.5 text-slate-200 flex items-center justify-center">
+                <!-- Lautsprecher An Icon -->
+                <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <!-- Lautsprecher Aus Icon -->
+                <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-rose-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Nachladen Hinweis in der Bildschirmmitte -->
+    <div id="reload-prompt" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 hidden">
+        <div class="animate-reload-alert bg-rose-600/90 border-2 border-rose-300 text-white font-arcade font-bold px-6 py-3 rounded-2xl shadow-2xl text-xl sm:text-2xl tracking-wider uppercase text-center">
+            Magazin leer! <span class="block text-xs sm:text-sm font-sans font-semibold text-rose-100 mt-0.5">Drücke [R] oder klicke Nachladen</span>
+        </div>
+    </div>
+
+    <!-- Unteres HUD: Munition & Nachladen Button -->
+    <div id="hud-bottom" class="fixed bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 flex justify-between items-end pointer-events-none z-10 hidden">
+        <!-- Munitionsanzeige -->
+        <div class="hud-panel rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5">
+            <div class="flex items-center justify-between gap-4 mb-2">
+                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Munition</span>
+                <span id="ammo-text" class="font-arcade font-bold text-base sm:text-lg text-amber-400">8 / 8</span>
+            </div>
+            <div id="ammo-shells" class="flex gap-1.5 sm:gap-2">
+                <!-- Patronen werden per JS gerendert -->
+            </div>
+        </div>
+
+        <!-- Nachladen Button (auch für Touch/Maus) -->
+        <button id="reload-btn" class="pointer-events-auto hud-panel hover:bg-slate-800 active:scale-95 transition border border-amber-500/40 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 flex items-center gap-2.5 text-amber-400 font-arcade font-bold text-base sm:text-lg shadow-xl">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Nachladen <span class="hidden sm:inline text-xs text-slate-400 font-sans">[R]</span></span>
+        </button>
+    </div>
+
+    <!-- Startbildschirm -->
+    <div id="start-screen" class="fixed inset-0 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 z-20">
+        <div class="hud-panel max-w-md w-full rounded-3xl p-6 sm:p-8 text-center border border-slate-700/80">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/40 mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <circle cx="12" cy="12" r="6"/>
+                    <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                </svg>
+            </div>
+            <h1 class="font-arcade text-3xl sm:text-4xl font-bold tracking-tight text-white mb-2">
+                SCHIESSSTAND <span class="text-amber-400">ARCADE</span>
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base mb-6 leading-relaxed">
+                Triff so viele Zielscheiben wie möglich in 60 Sekunden! Treffer ins Schwarze (Bullseye) geben Extrapunkte und erhöhen deinen Kombo-Multiplikator.
+            </p>
+
+            <div class="bg-slate-900/80 rounded-2xl p-4 mb-6 text-left text-xs sm:text-sm text-slate-300 space-y-2 border border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span><strong>Zielen & Schießen:</strong> Maus bewegen & Linksklick (oder Tippen)</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span><strong>Nachladen:</strong> Taste <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-slate-200">R</kbd> oder Button unten rechts</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    <span><strong>Kombo:</strong> Treffer in Folge steigern deinen Punktemultiplikator</span>
+                </div>
+            </div>
+
+            <button id="start-btn" class="arcade-btn w-full py-4 rounded-2xl font-arcade font-bold text-xl text-slate-950 uppercase tracking-wider cursor-pointer">
+                Spiel starten
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Bildschirm -->
+    <div id="gameover-screen" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-20 hidden">
+        <div class="hud-panel max-w-md w-full rounded-3xl p-6 sm:p-8 text-center border border-slate-700/80">
+            <div class="text-xs uppercase tracking-widest text-amber-400 font-bold mb-1">Zeit abgelaufen!</div>
+            <h2 class="font-arcade text-3xl sm:text-4xl font-bold text-white mb-6">ERGEBNIS</h2>
+
+            <div class="grid grid-cols-2 gap-3 sm:gap-4 mb-6">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 uppercase font-semibold mb-1">Punkte</div>
+                    <div id="final-score" class="font-arcade text-3xl sm:text-4xl font-bold text-amber-400">0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 uppercase font-semibold mb-1">Trefferquote</div>
+                    <div id="final-accuracy" class="font-arcade text-3xl sm:text-4xl font-bold text-emerald-400">0%</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
+                    <div class="text-xs text-slate-400 uppercase font-semibold mb-0.5">Treffer</div>
+                    <div id="final-hits" class="font-arcade text-xl font-bold text-white">0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
+                    <div class="text-xs text-slate-400 uppercase font-semibold mb-0.5">Beste Kombo</div>
+                    <div id="final-max-combo" class="font-arcade text-xl font-bold text-rose-400">x1</div>
+                </div>
+            </div>
+
+            <button id="restart-btn" class="arcade-btn w-full py-4 rounded-2xl font-arcade font-bold text-xl text-slate-950 uppercase tracking-wider cursor-pointer">
+                Nochmal spielen
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Web Audio API Sound Synthesizer
+         * Erzeugt Arcade-Schussgeräusche, Treffer-Dings, Bullseye-Chimes und Nachlade-Sounds ohne externe Dateien.
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playShot() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // Punchy Arcade Laser/Pop Sound
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+
+                gain.gain.setValueAtTime(0.32, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+
+                // Kurzer Weißes-Rauschen-Knall
+                const bufferSize = this.ctx.sampleRate * 0.08;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1100, now);
+
+                const nGain = this.ctx.createGain();
+                nGain.gain.setValueAtTime(0.35, now);
+                nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+
+                noise.connect(filter);
+                filter.connect(nGain);
+                nGain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            playEmptyClick() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(950, now);
+                osc.frequency.exponentialRampToValueAtTime(400, now + 0.035);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.04);
+            }
+
+            playHit(isBullseye, combo) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const pitchBoost = Math.min(combo * 35, 350);
+
+                // Metallisches Zielscheiben-Ding
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                const baseFreq = isBullseye ? 880 : 620;
+                osc.frequency.setValueAtTime(baseFreq + pitchBoost, now);
+                osc.frequency.exponentialRampToValueAtTime((baseFreq + pitchBoost) * 1.35, now + 0.16);
+
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+
+                if (isBullseye) {
+                    // Zweiter harmonischer Ton für Bullseye
+                    const osc2 = this.ctx.createOscillator();
+                    const gain2 = this.ctx.createGain();
+                    osc2.type = 'triangle';
+                    osc2.frequency.setValueAtTime(1320 + pitchBoost, now + 0.05);
+                    gain2.gain.setValueAtTime(0.22, now + 0.05);
+                    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    osc2.connect(gain2);
+                    gain2.connect(this.ctx.destination);
+                    osc2.start(now + 0.05);
+                    osc2.stop(now + 0.3);
+                }
+            }
+
+            playReload() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // Magazin raus (Klick 1)
+                const osc1 = this.ctx.createOscillator();
+                const gain1 = this.ctx.createGain();
+                osc1.type = 'triangle';
+                osc1.frequency.setValueAtTime(320, now);
+                osc1.frequency.linearRampToValueAtTime(520, now + 0.07);
+                gain1.gain.setValueAtTime(0.22, now);
+                gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc1.connect(gain1);
+                gain1.connect(this.ctx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.08);
+
+                // Schlitten einrasten (Klick 2)
+                const osc2 = this.ctx.createOscillator();
+                const gain2 = this.ctx.createGain();
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(480, now + 0.14);
+                osc2.frequency.linearRampToValueAtTime(860, now + 0.22);
+                gain2.gain.setValueAtTime(0.25, now + 0.14);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc2.connect(gain2);
+                gain2.connect(this.ctx.destination);
+                osc2.start(now + 0.14);
+                osc2.stop(now + 0.24);
+            }
+        }
+
+        /**
+         * Haupt-Spiellogik & Canvas Renderer
+         */
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const sound = new SoundFX();
+
+        // UI Elemente
+        const startScreen = document.getElementById('start-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const hudTop = document.getElementById('hud-top');
+        const hudBottom = document.getElementById('hud-bottom');
+        const scoreDisplay = document.getElementById('score-display');
+        const comboBadge = document.getElementById('combo-badge');
+        const timerDisplay = document.getElementById('timer-display');
+        const ammoText = document.getElementById('ammo-text');
+        const ammoShells = document.getElementById('ammo-shells');
+        const reloadPrompt = document.getElementById('reload-prompt');
+        const muteBtn = document.getElementById('mute-btn');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        // Spielzustand
+        const MAX_AMMO = 8;
+        const GAME_DURATION = 60;
+
+        let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        let score = 0;
+        let ammo = MAX_AMMO;
+        let timeLeft = GAME_DURATION;
+        let combo = 0;
+        let maxCombo = 1;
+        let shotsFired = 0;
+        let shotsHit = 0;
+
+        // Maus / Fadenkreuz Position
+        let pointer = {
+            x: width / 2,
+            y: height / 2,
+            active: false
+        };
+
+        // Pistolen-Animation
+        let gunState = {
+            recoil: 0,         // 0 bis 1
+            muzzleFlash: 0,    // 0 bis 1
+            reloadAnim: 0,     // 0 bis 1
+            swayX: 0,
+            swayY: 0
+        };
+
+        // Spielobjekte
+        let targets = [];
+        let particles = [];
+        let floatingTexts = [];
+        let bulletHoles = [];
+
+        let lastTimestamp = 0;
+        let timerAccumulator = 0;
+        let spawnTimer = 0;
+
+        // Canvas Größe anpassen
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            if (!pointer.active) {
+                pointer.x = width / 2;
+                pointer.y = height / 2;
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Patronen-UI aktualisieren
+        function updateAmmoUI() {
+            ammoText.textContent = `${ammo} / ${MAX_AMMO}`;
+            ammoShells.innerHTML = '';
+            for (let i = 0; i < MAX_AMMO; i++) {
+                const shell = document.createElement('div');
+                const filled = i < ammo;
+                shell.className = `w-2.5 sm:w-3 h-6 sm:h-7 rounded-t-full rounded-b-sm transition-all duration-150 ${
+                    filled
+                        ? 'bg-gradient-to-t from-amber-600 via-amber-400 to-yellow-200 shadow-[0_0_8px_rgba(251,191,36,0.6)] scale-100'
+                        : 'bg-slate-800 border border-slate-700 scale-90 opacity-45'
+                }`;
+                ammoShells.appendChild(shell);
+            }
+
+            if (ammo === 0 && gameState === 'PLAYING') {
+                reloadPrompt.classList.remove('hidden');
+            } else {
+                reloadPrompt.classList.add('hidden');
+            }
+        }
+
+        function updateScoreUI() {
+            scoreDisplay.textContent = score.toLocaleString('de-DE');
+            if (combo >= 2) {
+                comboBadge.textContent = `x${combo} KOMBO`;
+                comboBadge.classList.remove('hidden');
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+        }
+
+        // Zielscheibe erstellen
+        function spawnTarget(forceStatic = false) {
+            // 3 Tiefen-Ebenen (0 = nah/groß, 1 = mittel, 2 = fern/klein/mehr Punkte)
+            const lane = Math.floor(Math.random() * 3);
+            const laneYPositions = [height * 0.56, height * 0.42, height * 0.29];
+            const laneRadii = [
+                Math.min(width, height) * 0.085,
+                Math.min(width, height) * 0.065,
+                Math.min(width, height) * 0.048
+            ];
+            const baseRadius = Math.max(26, Math.min(68, laneRadii[lane]));
+
+            const isMoving = !forceStatic && Math.random() < (0.55 + lane * 0.15);
+            const direction = Math.random() < 0.5 ? 1 : -1;
+            const speed = isMoving ? (90 + lane * 65 + Math.random() * 80) * direction : 0;
+
+            let x;
+            if (isMoving) {
+                x = direction === 1 ? -baseRadius - 20 : width + baseRadius + 20;
+            } else {
+                const margin = baseRadius + 50;
+                x = margin + Math.random() * Math.max(100, width - margin * 2);
+            }
+
+            const y = laneYPositions[lane] + (Math.random() - 0.5) * 18;
+
+            targets.push({
+                x,
+                y,
+                baseY: y,
+                radius: baseRadius,
+                lane,
+                speed,
+                isMoving,
+                popProgress: 0,     // Aufklapp-Animation (0 -> 1)
+                hitAnim: 0,         // Treffer-Kipp-Animation
+                isHit: false,
+                lifeTime: isMoving ? 12 : (3.2 + Math.random() * 2.2),
+                age: 0,
+                bobPhase: Math.random() * Math.PI * 2,
+                basePoints: (lane + 1) * 50
+            });
+        }
+
+        // Partikel-Explosion bei Treffer
+        function createHitParticles(x, y, isBullseye) {
+            const colors = isBullseye
+                ? ['#fbbf24', '#f59e0b', '#ffffff', '#ef4444']
+                : ['#ef4444', '#ffffff', '#38bdf8', '#cbd5e1'];
+            const count = isBullseye ? 22 : 12;
+
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const speed = 110 + Math.random() * 260;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 60,
+                    size: 3 + Math.random() * 4.5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    alpha: 1,
+                    life: 0.45 + Math.random() * 0.25
+                });
+            }
+        }
+
+        // Schwebende Punktzahl
+        function createFloatingText(x, y, text, color) {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1,
+                vy: -75,
+                scale: 1.25
+            });
+        }
+
+        // Nachladen auslösen
+        function triggerReload() {
+            if (gameState !== 'PLAYING') return;
+            if (ammo === MAX_AMMO || gunState.reloadAnim > 0) return;
+
+            sound.playReload();
+            gunState.reloadAnim = 1.0;
+            ammo = MAX_AMMO;
+            updateAmmoUI();
+            createFloatingText(width / 2, height - 160, 'NACHGELADEN!', '#38bdf8');
+        }
+
+        // Schuss abfeuern
+        function fireShot(targetX, targetY) {
+            if (gameState !== 'PLAYING') return;
+
+            pointer.x = targetX;
+            pointer.y = targetY;
+            pointer.active = true;
+
+            if (gunState.reloadAnim > 0.25) return;
+
+            if (ammo <= 0) {
+                sound.playEmptyClick();
+                reloadPrompt.classList.remove('hidden');
+                return;
+            }
+
+            // Munition verbrauchen & Pistole animieren
+            ammo--;
+            shotsFired++;
+            gunState.recoil = 1.0;
+            gunState.muzzleFlash = 1.0;
+            sound.playShot();
+            updateAmmoUI();
+
+            // Trefferprüfung (von vorne nach hinten: kleinste Lane zuerst)
+            let hitAny = false;
+            const sortedTargets = [...targets].sort((a, b) => a.lane - b.lane);
+
+            for (const t of sortedTargets) {
+                if (t.isHit || t.popProgress < 0.45) continue;
+
+                const dx = targetX - t.x;
+                const dy = targetY - t.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist <= t.radius) {
+                    hitAny = true;
+                    t.isHit = true;
+                    shotsHit++;
+                    combo++;
+                    if (combo > maxCombo) maxCombo = combo;
+
+                    const isBullseye = dist <= t.radius * 0.34;
+                    const rawPoints = isBullseye ? t.basePoints * 2 : t.basePoints;
+                    const earned = rawPoints * combo;
+                    score += earned;
+
+                    sound.playHit(isBullseye, combo);
+                    createHitParticles(targetX, targetY, isBullseye);
+
+                    const label = isBullseye ? `BULLSEYE! +${earned}` : `+${earned}`;
+                    const labelColor = isBullseye ? '#fbbf24' : '#4ade80';
+                    createFloatingText(t.x, t.y - t.radius * 0.6, label, labelColor);
+
+                    updateScoreUI();
+                    break;
+                }
+            }
+
+            if (!hitAny) {
+                combo = 0;
+                updateScoreUI();
+                // Einschussloch an der Rückwand hinterlassen
+                bulletHoles.push({
+                    x: targetX,
+                    y: targetY,
+                    alpha: 0.75
+                });
+                if (bulletHoles.length > 25) bulletHoles.shift();
+            }
+        }
+
+        // Spiel starten / zurücksetzen
+        function startGame() {
+            sound.init();
+            score = 0;
+            ammo = MAX_AMMO;
+            timeLeft = GAME_DURATION;
+            combo = 0;
+            maxCombo = 1;
+            shotsFired = 0;
+            shotsHit = 0;
+            targets = [];
+            particles = [];
+            floatingTexts = [];
+            bulletHoles = [];
+            timerAccumulator = 0;
+            spawnTimer = 0;
+
+            gameState = 'PLAYING';
+            startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            hudTop.classList.remove('hidden');
+            hudBottom.classList.remove('hidden');
+
+            timerDisplay.textContent = timeLeft;
+            timerDisplay.classList.remove('text-rose-500');
+            updateScoreUI();
+            updateAmmoUI();
+
+            // Anfangs-Zielscheiben platzieren
+            spawnTarget(true);
+            spawnTarget(false);
+            spawnTarget(false);
+        }
+
+        function endGame() {
+            gameState = 'GAMEOVER';
+            hudTop.classList.add('hidden');
+            hudBottom.classList.add('hidden');
+            reloadPrompt.classList.add('hidden');
+
+            const accuracy = shotsFired > 0 ? Math.round((shotsHit / shotsFired) * 100) : 0;
+            document.getElementById('final-score').textContent = score.toLocaleString('de-DE');
+            document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+            document.getElementById('final-hits').textContent = `${shotsHit} / ${shotsFired}`;
+            document.getElementById('final-max-combo').textContent = `x${maxCombo}`;
+
+            gameoverScreen.classList.remove('hidden');
+        }
+
+        /**
+         * Zeichenfunktionen für Schießstand, Zielscheiben, Pistole und Fadenkreuz
+         */
+        function drawShootingRangeBackground() {
+            // 1. Decke & Hintergrundwand (perspektivischer Arcade-Schießstand)
+            const wallGrad = ctx.createLinearGradient(0, 0, 0, height * 0.75);
+            wallGrad.addColorStop(0, '#0f172a');
+            wallGrad.addColorStop(0.55, '#1e293b');
+            wallGrad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = wallGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Vertikale Akustik-Paneel-Streifen an der Rückwand
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.lineWidth = 2;
+            const stripeSpacing = 64;
+            for (let x = 0; x < width; x += stripeSpacing) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height * 0.72);
+                ctx.stroke();
+            }
+
+            // Neon-Lichtleisten oben an der Decke
+            const lightGlow = ctx.createRadialGradient(width / 2, 0, 20, width / 2, 0, width * 0.65);
+            lightGlow.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+            lightGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            ctx.fillStyle = lightGlow;
+            ctx.fillRect(0, 0, width, height * 0.6);
+
+            // Einschusslöcher an der Rückwand
+            for (const hole of bulletHoles) {
+                ctx.save();
+                ctx.globalAlpha = hole.alpha;
+                ctx.fillStyle = '#020617';
+                ctx.beginPath();
+                ctx.arc(hole.x, hole.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 2. Schießbahnen / Metallschienen für die 3 Tiefen-Ebenen
+            const railY = [height * 0.65, height * 0.49, height * 0.35];
+            railY.forEach((ry, idx) => {
+                // Schienen-Balken
+                ctx.fillStyle = idx === 2 ? '#0f172a' : '#1e293b';
+                ctx.fillRect(0, ry, width, 12 - idx * 2);
+
+                // Metallische Oberkante
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+                ctx.fillRect(0, ry, width, 2);
+            });
+
+            // 3. Schießstand-Tresen (Vordergrund unten)
+            const counterTop = height * 0.80;
+            const counterGrad = ctx.createLinearGradient(0, counterTop, 0, height);
+            counterGrad.addColorStop(0, '#334155');
+            counterGrad.addColorStop(0.12, '#1e293b');
+            counterGrad.addColorStop(1, '#090d16');
+            ctx.fillStyle = counterGrad;
+            ctx.fillRect(0, counterTop, width, height - counterTop);
+
+            // Warnstreifen / Neon-Kante am Tresen
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(0, counterTop, width, 4);
+        }
+
+        function drawTarget(t) {
+            ctx.save();
+            ctx.translate(t.x, t.y);
+
+            // Aufklapp- und Treffer-Skalierung (vertikales Klappen)
+            const scaleY = t.isHit
+                ? Math.max(0.05, 1 - t.hitAnim * 1.4)
+                : Math.sin(Math.min(1, t.popProgress) * (Math.PI / 2));
+            ctx.scale(1, scaleY);
+
+            // Metallstange nach unten zur Schiene
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(-5, t.radius * 0.8, 10, t.radius * 0.85);
+
+            // Schatten hinter der Scheibe
+            ctx.beginPath();
+            ctx.arc(4, 6, t.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+            ctx.fill();
+
+            // Äußerer weißer Rand
+            ctx.beginPath();
+            ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#334155';
+            ctx.stroke();
+
+            // Roter Ring (72%)
+            ctx.beginPath();
+            ctx.arc(0, 0, t.radius * 0.74, 0, Math.PI * 2);
+            ctx.fillStyle = '#ef4444';
+            ctx.fill();
+
+            // Weißer Innenring (50%)
+            ctx.beginPath();
+            ctx.arc(0, 0, t.radius * 0.50, 0, Math.PI * 2);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fill();
+
+            // Bullseye Zentrum (30%)
+            ctx.beginPath();
+            ctx.arc(0, 0, t.radius * 0.30, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc2626';
+            ctx.fill();
+
+            // Glanz-Highlight oben links für Arcade-Look
+            ctx.beginPath();
+            ctx.arc(-t.radius * 0.25, -t.radius * 0.25, t.radius * 0.14, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawFirstPersonPistol() {
+            // Position und Neigung abhängig vom Fadenkreuz
+            const normX = (pointer.x - width / 2) / (width / 2); // -1 bis 1
+            const normY = (pointer.y - height / 2) / (height / 2); // -1 bis 1
+
+            const baseX = width / 2 + normX * (width * 0.14);
+            const baseY = height + 18 + normY * 18;
+
+            // Rückstoß und Nachlade-Bewegung
+            const recoilY = gunState.recoil * 34;
+            const recoilScale = 1 + gunState.recoil * 0.08;
+            const reloadOffsetY = Math.sin(gunState.reloadAnim * Math.PI) * 95;
+            const reloadTilt = Math.sin(gunState.reloadAnim * Math.PI) * -0.45;
+
+            const tiltAngle = normX * 0.28 + reloadTilt;
+
+            ctx.save();
+            ctx.translate(baseX, baseY + recoilY + reloadOffsetY);
+            ctx.rotate(tiltAngle);
+            ctx.scale(recoilScale, recoilScale);
+
+            // Mündungsfeuer (Muzzle Flash)
+            if (gunState.muzzleFlash > 0.05) {
+                ctx.save();
+                ctx.translate(0, -178);
+                const flashScale = 0.7 + gunState.muzzleFlash * 0.6;
+                ctx.scale(flashScale, flashScale);
+
+                const flashGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 68);
+                flashGrad.addColorStop(0, '#ffffff');
+                flashGrad.addColorStop(0.35, '#fde047');
+                flashGrad.addColorStop(0.7, 'rgba(249, 115, 22, 0.75)');
+                flashGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+
+                ctx.fillStyle = flashGrad;
+                ctx.beginPath();
+                for (let i = 0; i < 12; i++) {
+                    const r = i % 2 === 0 ? 68 : 26;
+                    const a = (i * Math.PI) / 6;
+                    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Stilisierte Arcade-Pistole (First-Person Perspektive von hinten/oben)
+            // 1. Griffstück / Hand-Silhouette
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(-28, -65, 56, 85, 14);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+
+            // 2. Pistolen-Schlitten (Hauptkörper)
+            const slideGrad = ctx.createLinearGradient(-24, -170, 24, -40);
+            slideGrad.addColorStop(0, '#475569');
+            slideGrad.addColorStop(0.5, '#334155');
+            slideGrad.addColorStop(1, '#1e293b');
+
+            ctx.fillStyle = slideGrad;
+            ctx.beginPath();
+            ctx.roundRect(-22, -168, 44, 128, [10, 10, 6, 6]);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+
+            // 3. Obere Lichtkante & Arcade-Akzentstreifen (Amber/Orange)
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(-13, -164, 26, 115);
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(-4, -155, 8, 92);
+
+            // 4. Laufmündung oben
+            ctx.fillStyle = '#090d16';
+            ctx.beginPath();
+            ctx.roundRect(-10, -174, 20, 10, 4);
+            ctx.fill();
+
+            // 5. Kimme & Korn (Visier mit Leuchtpunkten)
+            // Korn vorne
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-3, -172, 6, 8);
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(0, -168, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Kimme hinten
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-16, -54, 10, 8);
+            ctx.fillRect(6, -54, 10, 8);
+
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.arc(-11, -50, 2, 0, Math.PI * 2);
+            ctx.arc(11, -50, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawCrosshair() {
+            if (gameState !== 'PLAYING') return;
+
+            const x = pointer.x;
+            const y = pointer.y;
+            const spread = 12 + gunState.recoil * 16;
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Äußerer Ring
+            ctx.beginPath();
+            ctx.arc(0, 0, spread, 0, Math.PI * 2);
+            ctx.strokeStyle = ammo === 0 ? 'rgba(244, 63, 94, 0.85)' : 'rgba(251, 191, 36, 0.9)';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            // 4 Fadenkreuz-Linien
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            const inner = spread - 4;
+            const outer = spread + 7;
+
+            ctx.beginPath();
+            // Oben
+            ctx.moveTo(0, -inner);
+            ctx.lineTo(0, -outer);
+            // Unten
+            ctx.moveTo(0, inner);
+            ctx.lineTo(0, outer);
+            // Links
+            ctx.moveTo(-inner, 0);
+            ctx.lineTo(-outer, 0);
+            // Rechts
+            ctx.moveTo(inner, 0);
+            ctx.lineTo(outer, 0);
+            ctx.stroke();
+
+            // Mittelpunkt
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#ef4444';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        /**
+         * Haupt-Animations- & Update-Loop
+         */
+        function update(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            // Countdown Timer aktualisieren
+            timerAccumulator += dt;
+            if (timerAccumulator >= 1.0) {
+                timerAccumulator -= 1.0;
+                timeLeft--;
+                timerDisplay.textContent = timeLeft;
+                if (timeLeft <= 10) {
+                    timerDisplay.classList.add('text-rose-500');
+                }
+                if (timeLeft <= 0) {
+                    endGame();
+                    return;
+                }
+            }
+
+            // Zielscheiben spawnen (bis zu 5 gleichzeitig)
+            spawnTimer -= dt;
+            if (spawnTimer <= 0 && targets.length < 5) {
+                spawnTarget(false);
+                spawnTimer = 0.55 + Math.random() * 0.55;
+            }
+
+            // Zielscheiben bewegen & animieren
+            for (let i = targets.length - 1; i >= 0; i--) {
+                const t = targets[i];
+                t.age += dt;
+
+                if (t.popProgress < 1) {
+                    t.popProgress = Math.min(1, t.popProgress + dt * 5.5);
+                }
+
+                if (t.isHit) {
+                    t.hitAnim += dt * 4.5;
+                    if (t.hitAnim >= 1) {
+                        targets.splice(i, 1);
+                    }
+                    continue;
+                }
+
+                if (t.isMoving) {
+                    t.x += t.speed * dt;
+                    t.bobPhase += dt * 4.5;
+                    t.y = t.baseY + Math.sin(t.bobPhase) * 6;
+
+                    // Entfernen wenn außerhalb des Bildschirms
+                    if ((t.speed > 0 && t.x > width + t.radius + 40) ||
+                        (t.speed < 0 && t.x < -t.radius - 40)) {
+                        targets.splice(i, 1);
+                    }
+                } else if (t.age >= t.lifeTime) {
+                    // Statische Scheibe klappt nach Ablauf wieder weg
+                    t.isHit = true;
+                }
+            }
+
+            // Pistolen-Animationen abklingen lassen
+            if (gunState.recoil > 0) {
+                gunState.recoil = Math.max(0, gunState.recoil - dt * 7.5);
+            }
+            if (gunState.muzzleFlash > 0) {
+                gunState.muzzleFlash = Math.max(0, gunState.muzzleFlash - dt * 16);
+            }
+            if (gunState.reloadAnim > 0) {
+                gunState.reloadAnim = Math.max(0, gunState.reloadAnim - dt * 2.6);
+            }
+
+            // Partikel aktualisieren
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 480 * dt; // Schwerkraft
+                p.alpha -= dt / p.life;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Schwebende Texte aktualisieren
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.alpha -= dt * 1.25;
+                if (ft.alpha <= 0) {
+                    floatingTexts.splice(i, 1);
+                }
+            }
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+
+            drawShootingRangeBackground();
+
+            // Zielscheiben von hinten (Lane 2) nach vorne (Lane 0) zeichnen
+            const renderOrder = [...targets].sort((a, b) => b.lane - a.lane);
+            for (const t of renderOrder) {
+                drawTarget(t);
+            }
+
+            // Partikel zeichnen
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Schwebende Punktzahlen zeichnen
+            for (const ft of floatingTexts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = 'bold 22px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            // First-Person Pistole & Fadenkreuz
+            drawFirstPersonPistol();
+            drawCrosshair();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.1, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * Event Listener (Maus, Touch, Tastatur, Buttons)
+         */
+        canvas.addEventListener('mousemove', (e) => {
+            pointer.x = e.clientX;
+            pointer.y = e.clientY;
+            pointer.active = true;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0) {
+                fireShot(e.clientX, e.clientY);
+            }
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                const touch = e.touches[0];
+                fireShot(touch.clientX, touch.clientY);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                pointer.x = e.touches[0].clientX;
+                pointer.y = e.touches[0].clientY;
+                pointer.active = true;
+            }
+        }, { passive: true });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'r' || e.key === 'R') {
+                triggerReload();
+            }
+        });
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        document.getElementById('reload-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerReload();
+        });
+
+        muteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sound.init();
+            const isMuted = sound.toggleMute();
+            if (isMuted) {
+                iconSoundOn.classList.add('hidden');
+                iconSoundOff.classList.remove('hidden');
+            } else {
+                iconSoundOn.classList.remove('hidden');
+                iconSoundOff.classList.add('hidden');
+            }
+        });
+
+        // Animation Loop starten
+        window.onload = function () {
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
